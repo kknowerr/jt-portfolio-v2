@@ -23,6 +23,15 @@ async function resolveClientIp() {
 
 const PROJECTS = [
   {
+    id: 'treadline',
+    title: 'Treadline Armored Arena',
+    desc: 'A two-player browser tank game built with a friend. Pick from seven tanks, duel over WebSockets, and buy upgrades between rounds. The desktop launcher lets either player host.',
+    tags: 'javascript · node.js · websockets · cloudflare tunnel',
+    links: [
+      { label: 'Source and hosting instructions', href: 'https://github.com/kknowerr/treadline-armored-arena#host-on-a-desktop' },
+    ],
+  },
+  {
     title: 'EagleSat Project Board',
     desc: 'Self-hosted OpenProject workspace for the EagleSat CubeSat team: org-level tickets, sub-team boards, and invited contributors. Open to view. Create an account to contribute.',
     tags: 'openproject · docker · cloudflare tunnel · self-hosted',
@@ -340,7 +349,7 @@ export default function App() {
           <h2 className="pl-mono">// SELECTED WORK</h2>
           <ul className="work reveal-list">
             {PROJECTS.map((p, i) => (
-              <li key={i} className={p.placeholder ? 'placeholder' : undefined} style={{ '--reveal-i': i }}>
+              <li key={p.title} id={p.id} className={p.placeholder ? 'placeholder' : undefined} style={{ '--reveal-i': i }}>
                 <h3>
                   {p.title}
                   {p.placeholder && <span className="badge pl-mono">IN PROGRESS</span>}
