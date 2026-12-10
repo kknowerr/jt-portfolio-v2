@@ -28,6 +28,7 @@ const PROJECTS = [
     desc: 'A two-player browser tank game built with a friend. Pick from seven tanks, duel over WebSockets, and buy upgrades between rounds. The desktop launcher lets either player host.',
     tags: 'javascript · node.js · websockets · cloudflare tunnel',
     links: [
+      { label: 'Play', href: 'https://play.trevinnovations.com/' },
       { label: 'Source and hosting instructions', href: 'https://github.com/kknowerr/treadline-armored-arena#host-on-a-desktop' },
     ],
   },
