@@ -33,6 +33,16 @@ const PROJECTS = [
     ],
   },
   {
+    id: 'codex-context',
+    title: 'Codex Context',
+    desc: 'A macOS menu bar app for checking live Codex context usage, session tokens, and rate-limit resets when available. It reads local Codex activity and keeps chat data on your Mac.',
+    tags: 'swift · appkit · macos',
+    links: [
+      { label: 'Download', href: 'https://github.com/kknowerr/codex-context/releases/latest' },
+      { label: 'Source', href: 'https://github.com/kknowerr/codex-context' },
+    ],
+  },
+  {
     title: 'EagleSat Project Board',
     desc: 'Self-hosted OpenProject workspace for the EagleSat CubeSat team: org-level tickets, sub-team boards, and invited contributors. Open to view. Create an account to contribute.',
     tags: 'openproject · docker · cloudflare tunnel · self-hosted',
