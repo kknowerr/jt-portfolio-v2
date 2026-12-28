@@ -43,6 +43,15 @@ const PROJECTS = [
     ],
   },
   {
+    id: 'jacobs-jam',
+    title: 'Jacobs Jam',
+    desc: 'A Discord /jam command that starts a Spotify Jam on a Mac and shares the invite by direct message. Only the configured owner can trigger the Swift helper, which controls Spotify.',
+    tags: 'swift · macos · discord · spotify',
+    links: [
+      { label: 'Jacobs Jam source', href: 'https://github.com/kknowerr/jacobs-jam' },
+    ],
+  },
+  {
     title: 'EagleSat Project Board',
     desc: 'Self-hosted OpenProject workspace for the EagleSat CubeSat team: org-level tickets, sub-team boards, and invited contributors. Open to view. Create an account to contribute.',
     tags: 'openproject · docker · cloudflare tunnel · self-hosted',
