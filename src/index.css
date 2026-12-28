@@ -229,7 +229,20 @@ footer nav a:last-child { margin-left: auto }
   background: var(--rule);
   z-index: -1;
 }
-.boot-log { margin-top: 16px }
+.boot-log { margin-top: 16px; min-height: 8lh; line-height: 1.8 }
+.boot-log > div { display: flex; align-items: baseline; gap: 9px; white-space: nowrap }
+.boot-log > div:last-child { color: var(--ink) }
+.boot-log > div:last-child span:first-child { color: var(--accent) }
+.boot-leader {
+  flex: 1 0 9px;
+  height: 1px;
+  background: repeating-linear-gradient(to right, var(--muted) 0 1px, transparent 1px 5px);
+  opacity: .55;
+}
+.boot-log span:last-child { overflow: hidden; text-overflow: ellipsis; color: var(--edge) }
+.boot-footer { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px }
+.boot-footer [role=status] { text-transform: uppercase; letter-spacing: .05em }
+.boot-footer span:last-child { color: var(--muted); font-size: 11px }
 .boot progress {
   display: block;
   width: 100%;
@@ -245,6 +258,10 @@ footer nav a:last-child { margin-left: auto }
 .boot progress::-moz-progress-bar { background: var(--accent) }
 @media (max-width: 540px) {
   .boot, .route span, .boot-title button { font-size: 11px }
+  .boot-footer { flex-direction: column; font-size: 11px }
+  .boot-log > div { gap: 5px }
+}
+@media (max-width: 540px) and (min-height: 511px) {
   .route { padding: 8px 0 }
   .route span { width: 22%; font-size: 10px; padding-top: 74px; line-height: 1.2 }
   .route span::before { top: 50%; left: 12% }
@@ -252,4 +269,16 @@ footer nav a:last-child { margin-left: auto }
 
   .route canvas { max-width: 55%; margin: auto }
   .route::before { left: 12%; width: 76% }
+}
+
+@media (max-height: 510px) {
+  .boot { max-height: calc(100dvh - 12px); padding-bottom: 7px }
+  .boot-title button { min-height: 34px }
+  .route { padding: 4px 0 }
+  .route canvas { max-height: 18dvh; object-fit: contain }
+  .boot-log { margin-top: 7px; line-height: 1.5; font-size: 11px }
+  .boot progress { margin: 8px 0 4px }
+}
+@media (max-height: 510px) and (min-width: 460px) {
+  .boot-footer { flex-direction: row }
 }
