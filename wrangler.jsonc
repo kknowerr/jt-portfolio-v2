@@ -2,8 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "jt-portfolio-v2",
   "compatibility_date": "2026-09-01",
+  "main": "./worker.js",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/connection", "/api/atlas"],
     "not_found_handling": "single-page-application"
   }
 }
