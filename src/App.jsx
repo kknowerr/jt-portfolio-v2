@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   ArrowUpRight, ChevronRight, CircuitBoard, Database, Gamepad2, Keyboard,
-  Mail, Moon, Satellite, ShieldCheck, SquareTerminal, Sun, Swords, Workflow,
+  Mail, Moon, Music2, Satellite, ShieldCheck, SquareTerminal, Sun, Swords, Workflow,
 } from 'lucide-react'
 import NetworkMap from './NetworkMap'
 import useConnection from './useConnection'
@@ -30,6 +30,16 @@ const PROJECTS = [
     links: [
       { label: 'Download', href: 'https://github.com/kknowerr/codex-context/releases/latest' },
       { label: 'Source', href: 'https://github.com/kknowerr/codex-context' },
+    ],
+  },
+  {
+    id: 'jacobs-jam',
+    icon: Music2,
+    title: 'Jacobs Jam',
+    desc: 'A Discord /jam command that starts a Spotify Jam on a Mac and shares the invite by direct message. Only the configured owner can trigger the Swift helper, which controls Spotify.',
+    tags: 'swift · macos · discord · spotify',
+    links: [
+      { label: 'Jacobs Jam source', href: 'https://github.com/kknowerr/jacobs-jam' },
     ],
   },
   {
