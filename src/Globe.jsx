@@ -1,155 +1,199 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Crosshair, Maximize2, Minus, Pause, Play, Plus } from 'lucide-react'
+import { drawGlobe, loadOutlines, WIDTH, HEIGHT } from './globeRenderer'
 
-const D2R = Math.PI / 180
-const SIZE = 132
-const TILT = 0.32
-// start rotated so the client origin (Phoenix) faces the viewer at boot
-const ROT0 = 112 * D2R
-const SPIN = 0.00006 // rad per ms
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+const clamp = (value, min, max) => Math.min(max, Math.max(value, min))
 
-// dotted lat/lon mesh, precomputed once
-const MESH = []
-for (let lat = -75; lat <= 75; lat += 15)
-  for (let lon = 0; lon < 360; lon += 15) MESH.push({ lat, lon })
-
-// connection origin points; [0] is the client, [1] the host edge
-const ORIGINS = [
-  { lat: 33.45,  lon: -112.07 }, // Phoenix — client origin
-  { lat: 40.71,  lon: -74.01  }, // New York — resolver edge
-  { lat: 37.78,  lon: -122.39 }, // San Francisco
-  { lat: 51.51,  lon: -0.13   }, // London
-  { lat: 35.68,  lon: 139.69  }, // Tokyo
-  { lat: -27.47, lon: 153.03  }, // Brisbane
-  { lat: -23.55, lon: -46.63  }, // São Paulo
-  { lat: 1.35,   lon: 103.82  }, // Singapore
-]
-const CLIENT = ORIGINS[0]
-const HOST = ORIGINS[1]
-
-function toVec({ lat, lon }, rot) {
-  const la = lat * D2R
-  const lo = lon * D2R + rot
-  const x = Math.cos(la) * Math.sin(lo)
-  const y = Math.sin(la)
-  const z = Math.cos(la) * Math.cos(lo)
-  return {
-    x,
-    y: y * Math.cos(TILT) - z * Math.sin(TILT),
-    z: y * Math.sin(TILT) + z * Math.cos(TILT),
-  }
+function Tool({ label, icon: Icon, children, ...props }) {
+  return (
+    <button type="button" title={label} aria-label={label} {...props}>
+      {children}
+      <Icon size={16} strokeWidth={1.7} />
+    </button>
+  )
 }
 
-function slerp(a, b, t) {
-  const dot = Math.min(1, Math.max(-1, a.x * b.x + a.y * b.y + a.z * b.z))
-  const th = Math.acos(dot)
-  if (th < 1e-4) return a
-  const s = Math.sin(th)
-  const ka = Math.sin((1 - t) * th) / s
-  const kb = Math.sin(t * th) / s
-  return {
-    x: ka * a.x + kb * b.x,
-    y: ka * a.y + kb * b.y,
-    z: ka * a.z + kb * b.z,
-  }
-}
-
-export default function Globe({ active, linked }) {
+export default function Globe({ theme, connection, compact = false, expanded = false, onExpand, suspended, selected, onSelect }) {
+  const { route, colo, pending } = connection
+  const hits = useRef([])
+  const repaint = useRef(null)
   const canvasRef = useRef(null)
-  const linkedAt = useRef(null)
+  const camera = useRef(null)
+  const drag = useRef(null)
+  const [paused, setPaused] = useState(motionPreference.matches || expanded)
+  const [zoom, setZoom] = useState(route.nodes?.length > 1 ? route.zoom : 1)
+  const [outlines, setOutlines] = useState(null)
+  const needOutlines = zoom > 1 && !outlines
 
   useEffect(() => {
-    if (linked && linkedAt.current === null) linkedAt.current = performance.now()
-  }, [linked])
+    if (!needOutlines) return
+    let active = true
+    // If the map layer is unavailable offline, retain the built-in dot map.
+    loadOutlines().then(data => {
+      if (active) setOutlines(data)
+    }).catch(() => {})
+    return () => { active = false }
+  }, [needOutlines])
 
   useEffect(() => {
-    if (!active) return
+    const update = () => setPaused(motionPreference.matches)
+    motionPreference.addEventListener('change', update)
+    return () => motionPreference.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
     const canvas = canvasRef.current
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    canvas.width = SIZE * dpr
-    canvas.height = SIZE * dpr
     const ctx = canvas.getContext('2d')
-    ctx.scale(dpr, dpr)
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const cx = SIZE / 2
-    const cy = SIZE / 2
-    const R = SIZE * 0.42
-    let raf
-
-    function frame(now) {
-      const rot = ROT0 + (reduced ? 0.15 : now * SPIN)
-      ctx.clearRect(0, 0, SIZE, SIZE)
-
-      ctx.beginPath()
-      ctx.arc(cx, cy, R, 0, Math.PI * 2)
-      ctx.strokeStyle = 'rgba(199,123,67,0.25)'
-      ctx.lineWidth = 1
-      ctx.stroke()
-
-      for (const p of MESH) {
-        const v = toVec(p, rot)
-        const front = v.z > 0
-        ctx.fillStyle = front ? 'rgba(147,165,131,0.5)' : 'rgba(147,165,131,0.1)'
-        ctx.beginPath()
-        ctx.arc(cx + v.x * R, cy - v.y * R, front ? 0.9 : 0.6, 0, Math.PI * 2)
-        ctx.fill()
-      }
-
-      ORIGINS.forEach((o, i) => {
-        const v = toVec(o, rot)
-        if (v.z <= 0.02) return
-        const px = cx + v.x * R
-        const py = cy - v.y * R
-        ctx.fillStyle = '#c77b43'
-        ctx.beginPath()
-        ctx.arc(px, py, 1.6, 0, Math.PI * 2)
-        ctx.fill()
-        const k = reduced ? 0.35 : (now / 1400 + i * 0.37) % 1
-        ctx.strokeStyle = `rgba(199,123,67,${0.5 * (1 - k)})`
-        ctx.beginPath()
-        ctx.arc(px, py, 2 + k * 7, 0, Math.PI * 2)
-        ctx.stroke()
-      })
-
-      if (linkedAt.current !== null) {
-        const t = reduced ? 1 : Math.min((now - linkedAt.current) / 900, 1)
-        const a = toVec(CLIENT, rot)
-        const b = toVec(HOST, rot)
-        const STEPS = 40
-        ctx.strokeStyle = 'rgba(227,153,92,0.85)'
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        let started = false
-        let head = null
-        for (let s = 0; s <= Math.floor(STEPS * t); s++) {
-          const k = s / STEPS
-          const v = slerp(a, b, k)
-          const lift = 1 + 0.18 * Math.sin(k * Math.PI)
-          if (v.z > -0.02) {
-            const px = cx + v.x * R * lift
-            const py = cy - v.y * R * lift
-            if (started) ctx.lineTo(px, py)
-            else { ctx.moveTo(px, py); started = true }
-            head = { px, py }
-          } else started = false
-        }
-        ctx.stroke()
-        if (t < 1 && head) {
-          ctx.fillStyle = '#e3995c'
-          ctx.shadowColor = '#e3995c'
-          ctx.shadowBlur = 6
-          ctx.beginPath()
-          ctx.arc(head.px, head.py, 2, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.shadowBlur = 0
-        }
-      }
-
-      raf = requestAnimationFrame(frame)
+    if (!ctx || suspended) return
+    const scale = compact ? 1 : Math.min(3, Math.max(2, window.devicePixelRatio || 1))
+    if (canvas.width !== Math.round(WIDTH * scale)) {
+      canvas.width = Math.round(WIDTH * scale)
+      canvas.height = Math.round(HEIGHT * scale)
     }
+    ctx.setTransform(scale, 0, 0, scale, 0, 0)
+    if (camera.current?.route !== route) camera.current = { ...route.focus, route }
+    const view = camera.current
+    let frame
+    let previous = null
+    let visible = true
 
-    raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
-  }, [active])
+    function tick(now) {
+      const elapsed = previous === null ? 0 : now - previous
+      if (previous === null || elapsed >= 32) {
+        if (!paused && !drag.current) {
+          view.lon += Math.min(elapsed, 80) * 360 / 45000
+        }
+        previous = now
+        hits.current = drawGlobe(ctx, { ...view, zoom }, route, {
+          light: theme === 'light', compact, colo, outlines, pending, selected,
+        })
+      }
+      if (!paused) frame = requestAnimationFrame(tick)
+    }
+    function update() {
+      cancelAnimationFrame(frame)
+      previous = null
+      if (visible && !document.hidden) tick(performance.now())
+    }
+    repaint.current = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(update)
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      update()
+    })
+    observer.observe(canvas)
+    document.addEventListener('visibilitychange', update)
+    update()
+    return () => {
+      cancelAnimationFrame(frame)
+      repaint.current = null
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [theme, colo, pending, route, compact, suspended, paused, zoom, outlines, selected])
 
-  return <canvas ref={canvasRef} style={{ width: SIZE, height: SIZE }} aria-hidden="true" />
+  function focus(scale = 1) {
+    if (camera.current) Object.assign(camera.current, route.focus)
+    setPaused(true)
+    setZoom(scale)
+    repaint.current?.()
+  }
+
+  function nudge(lon, lat) {
+    const view = camera.current
+    if (!view) return
+    view.lon += lon / zoom
+    view.lat = clamp(view.lat + lat / zoom, -90, 90)
+    setPaused(true)
+    repaint.current?.()
+  }
+
+  function startDrag(event) {
+    if (!event.isPrimary || event.button !== 0) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { x: event.clientX, y: event.clientY, id: event.pointerId }
+  }
+
+  function move(event) {
+    if (event.pointerId !== drag.current?.id) return
+    if (!drag.current.moved && Math.hypot(drag.current.x - event.clientX, drag.current.y - event.clientY) < 4) return
+    drag.current.moved = true
+    const sensitivity = 225 / event.currentTarget.clientWidth
+    nudge((drag.current.x - event.clientX) * sensitivity, (event.clientY - drag.current.y) * sensitivity)
+    drag.current.x = event.clientX
+    drag.current.y = event.clientY
+  }
+
+  function pick(event) {
+    if (!onSelect || !drag.current || drag.current.moved) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const scale = Math.min(rect.width / WIDTH, rect.height / HEIGHT)
+    const x = (event.clientX - rect.left - rect.width / 2) / scale + WIDTH / 2
+    const y = (event.clientY - rect.top - rect.height / 2) / scale + HEIGHT / 2
+    const hit = hits.current?.find(mark => Math.hypot(x - mark.x, y - mark.y) < 15)
+    if (hit) onSelect(hit.hop)
+  }
+
+  function toggleRotation() {
+    if (paused && zoom > 1) setZoom(1)
+    setPaused(value => !value)
+  }
+
+  function onKey(event) {
+    const movement = {
+      ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12],
+    }
+    if (movement[event.key]) nudge(...movement[event.key])
+    else if (event.key === 'Home') focus()
+    else if (event.key === ' ') toggleRotation()
+    else return
+    event.preventDefault()
+  }
+
+  const surface = <canvas ref={canvasRef} className="globe" width={WIDTH} height={HEIGHT}
+    aria-hidden={compact || undefined}
+    {...(!compact && {
+      tabIndex: 0,
+      'aria-label': 'Connection globe. Drag or use arrow keys to rotate, Home to center, Space to pause or play.',
+      onPointerDown: startDrag,
+      onPointerMove: move,
+      onPointerUp: pick,
+      onLostPointerCapture: () => { drag.current = null },
+      onKeyDown: onKey,
+      onDoubleClick: () => focus(),
+    })}
+  />
+  if (compact) return surface
+
+  return (
+    <>
+      <div className="map-toolbar">
+        <span className="map-title">{route.nodes ? 'Hop map' : 'World view'}</span>
+        {expanded && <>
+          <Tool label="Zoom out" icon={Minus} disabled={zoom <= 1}
+            onClick={() => setZoom(value => Math.max(1, value / 2))} />
+          <Tool label="Zoom in" icon={Plus} disabled={zoom >= 32}
+            onClick={() => { setPaused(true); setZoom(value => Math.min(32, value * 2)) }} />
+        </>}
+        <Tool label="Center connection" icon={Crosshair} onClick={() => focus()} />
+        <Tool label={paused ? 'Start rotation' : 'Pause rotation'} icon={paused ? Play : Pause}
+          onClick={toggleRotation} />
+        {!expanded && <>
+          <button className="open-routes" onClick={() => onExpand('atlas')}>Routes</button>
+          <Tool label="Expand map and inspect traffic" icon={Maximize2} onClick={() => onExpand('traffic')}>Traffic</Tool>
+        </>}
+      </div>
+      <div className="map-stage">{surface}</div>
+      {expanded && <div className="map-help">
+        <span>Drag to rotate</span>
+        {zoom > 1 && <span>{Math.round(zoom * 10) / 10}×</span>}
+        {route.zoom > 1 && <button onClick={() => focus(zoom > 1 ? 1 : route.zoom)}>
+          <Crosshair size={14} /> {zoom > 1 ? 'World view' : route.nodes ? 'Fit route' : 'Fit link'}
+        </button>}
+      </div>}
+    </>
+  )
 }
